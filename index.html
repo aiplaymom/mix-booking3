@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>기기 예약 대시보드</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f5f6f8;--card:#fff;--tx:#1b2230;--mut:#6a7384;--bd:#e1e4ea;--acc:#2f6fed;--accbg:#e7efff;--lock:#eceef2;--ok:#22a559;--warn:#f2b705;--bad:#e5484d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#12151a;--card:#1b2028;--tx:#e8ebf1;--mut:#9aa3b2;--bd:#2c333f;--acc:#6b9bff;--accbg:#22314f;--lock:#252b35}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#12151a;--card:#1b2028;--tx:#e8ebf1;--mut:#9aa3b2;--bd:#2c333f;--acc:#6b9bff;--accbg:#22314f;--lock:#252b35}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:15px;line-height:1.45}
+.wrap{max-width:960px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 12px}
+h2{font-size:15px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+.muted{color:var(--mut);font-size:13px}
+.sumhead{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:420px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:left;font-size:14px}
+th{color:var(--mut);font-weight:600;font-size:13px}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px}
+.ok{background:var(--ok)}.warn{background:var(--warn)}.bad{background:var(--bad)}
+.devs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.dev{display:flex;align-items:center;gap:8px;border:1px solid var(--bd);border-radius:10px;padding:6px 8px;background:var(--card)}
+.dev.sel{border-color:var(--acc);background:var(--accbg)}
+.devbtn{flex:1;text-align:left;background:none;border:0;color:var(--tx);font:inherit;font-weight:600;padding:6px 2px;cursor:pointer}
+.circ{width:24px;height:24px;border-radius:50%;border:2px solid transparent;padding:0;cursor:pointer;position:relative;opacity:.4}
+.circ.ok{background:var(--ok)}.circ.warn{background:var(--warn)}.circ.bad{background:var(--bad)}
+.circ.on{opacity:1;border-color:var(--tx)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+input[type=text]{font:inherit;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);min-width:150px}
+.nav{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;padding:6px 12px;cursor:pointer}
+.slot{width:100%;min-height:52px;border-radius:8px;border:1px dashed var(--bd);background:var(--card);color:var(--acc);font:inherit;cursor:pointer;padding:4px}
+.slot:hover{background:var(--accbg)}
+.slot:disabled{cursor:not-allowed;color:var(--mut);background:var(--lock);border-style:solid}
+.taken{min-height:52px;border-radius:8px;background:var(--lock);padding:6px 8px;display:flex;flex-direction:column;gap:2px;justify-content:center}
+.taken.mine{background:var(--accbg);border:1px solid var(--acc)}
+.taken b{word-break:break-all}
+.cancel{align-self:flex-start;font:inherit;font-size:12px;border:0;background:none;color:var(--bad);cursor:pointer;padding:0;text-decoration:underline}
+.gridtbl td,.gridtbl th{border:1px solid var(--bd);vertical-align:top;min-width:96px}
+.gridtbl th:first-child,.gridtbl td:first-child{min-width:48px;text-align:center;vertical-align:middle;font-weight:600}
+.today{background:var(--accbg)}
+.banner{padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:14px}
+.banner.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--tx)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:#1b2230;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>기기 예약 대시보드</h1>
+  <div id="loading" class="banner bad" style="display:none"></div>
+
+  <div class="card" id="summary"></div>
+
+  <div class="card">
+    <h2>기기 선택 · 상태</h2>
+    <div class="devs" id="devs"></div>
+    <div class="legend muted">
+      <span><span class="dot ok"></span> 양호</span>
+      <span><span class="dot warn"></span> 수리필요</span>
+      <span><span class="dot bad"></span> 사용불가 (예약 차단)</span>
+    </div>
+  </div>
+
+  <div class="card" id="booking"></div>
+</div>
+<div id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ▼▼▼ Firebase 콘솔에서 복사한 firebaseConfig 값으로 바꿔 넣으세요 ▼▼▼
+var firebaseConfig = {
+  apiKey: "AIzaSyD09NGG1Jw253eqdEJro15XHFC9bwmaAMQ",
+  authDomain: "mix-booking.firebaseapp.com",
+  projectId: "mix-booking",
+  storageBucket: "mix-booking.firebasestorage.app",
+  messagingSenderId: "13173019655",
+  appId: "1:13173019655:web:2f33a6aa45cda2d6a4c6a2"
+};
+// ▲▲▲ 여기까지 ▲▲▲
+
+var DEV=[
+  {id:"d1",name:"1번"},{id:"d2l",name:"2번 (대형)"},{id:"d2s",name:"2번 (소형)"},
+  {id:"d3",name:"3번"},{id:"d4",name:"4번"},{id:"d5",name:"5번"},{id:"d6",name:"6번"}
+];
+var STATES=[["ok","양호"],["warn","수리필요"],["bad","사용불가"]];
+var DAYS=["월","화","수","목","금"];
+var HALF=[["am","오전"],["pm","오후"]];
+var slots={}, stat={}, sel="d1", weekOff=0, me="", busy=false, ready=false;
+
+function h(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function pad(n){return n<10?"0"+n:""+n}
+function dkey(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function startOfDay(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate())}
+function mondayOf(off){var t=startOfDay(new Date());var dow=t.getDay();var diff=dow===0?-6:1-dow;t.setDate(t.getDate()+diff+off*7);return t}
+function stOf(id){var s=stat[id];return (s&&s.state)||"ok"}
+function owner(key){var s=slots[key];return s&&s.name?s:null}
+function toast(msg){var t=document.getElementById("toast");t.textContent=msg;t.className="show";clearTimeout(toast.t);toast.t=setTimeout(function(){t.className=""},2600)}
+function stLabel(k){for(var i=0;i<STATES.length;i++)if(STATES[i][0]===k)return STATES[i][1];return ""}
+
+function getName(){var el=document.getElementById("nm");return el?el.value.trim():""}
+function saveName(v){try{localStorage.setItem("bk-name",v)}catch(e){}}
+function loadName(){try{return localStorage.getItem("bk-name")||""}catch(e){return ""}}
+
+function renderSummary(){
+  var box=document.getElementById("summary");box.textContent="";
+  var now=new Date(), dow=now.getDay();
+  var head=h("div","sumhead");
+  head.appendChild(h("h2",null,"오늘 예약현황"));
+  head.appendChild(h("span","muted",(now.getMonth()+1)+"월 "+now.getDate()+"일 ("+"일월화수목금토".charAt(dow)+")"));
+  box.appendChild(head);
+  if(dow===0||dow===6){box.appendChild(h("div","muted","오늘은 주말이라 예약칸이 없어요."));return}
+  var key=dkey(now), cnt=0, bad=0;
+  var tb=h("table"), thead=h("tr");
+  ["기기","상태","오전","오후"].forEach(function(t){thead.appendChild(h("th",null,t))});
+  tb.appendChild(thead);
+  DEV.forEach(function(d){
+    var tr=h("tr"), st=stOf(d.id);
+    if(st==="bad")bad++;
+    tr.appendChild(h("td",null,d.name));
+    var td=h("td");var dot=h("span","dot "+st);td.appendChild(dot);td.appendChild(document.createTextNode(" "+stLabel(st)));tr.appendChild(td);
+    HALF.forEach(function(hf){
+      var o=owner(d.id+"_"+key+"_"+hf[0]);
+      var c=h("td");
+      if(o){cnt++;c.textContent=o.name;c.style.fontWeight="600"}
+      else if(st==="bad"){c.textContent="사용불가";c.className="muted"}
+      else{c.textContent="비어있음";c.className="muted"}
+      tr.appendChild(c);
+    });
+    tb.appendChild(tr);
+  });
+  var sc=h("div","scroll");sc.appendChild(tb);
+  head.appendChild(h("span","muted","예약 "+cnt+"건 · 사용불가 "+bad+"대"));
+  box.appendChild(sc);
+}
+
+function renderDevs(){
+  var box=document.getElementById("devs");box.textContent="";
+  DEV.forEach(function(d){
+    var row=h("div","dev"+(d.id===sel?" sel":""));
+    var b=h("button","devbtn",d.name);b.type="button";
+    b.onclick=function(){sel=d.id;renderDevs();renderBooking()};
+    row.appendChild(b);
+    var st=stOf(d.id);
+    STATES.forEach(function(s){
+      var c=h("button","circ "+s[0]+(st===s[0]?" on":""));
+      c.type="button";c.title=s[1];c.setAttribute("aria-label",d.name+" "+s[1]);
+      c.onclick=function(){setStatus(d.id,s[0])};
+      row.appendChild(c);
+    });
+    box.appendChild(row);
+  });
+}
+
+function renderBooking(){
+  var box=document.getElementById("booking");
+  var keep=getName()||loadName();
+  box.textContent="";
+  var dv=DEV.filter(function(d){return d.id===sel})[0];
+  var st=stOf(sel);
+  var mon=mondayOf(weekOff), today=startOfDay(new Date());
+  box.appendChild(h("h2",null,dv.name+" 예약"));
+  var bar=h("div","toolbar");
+  var nm=h("input");nm.type="text";nm.id="nm";nm.placeholder="예약자 이름";nm.maxLength=20;nm.value=keep;
+  nm.oninput=function(){saveName(nm.value.trim())};
+  bar.appendChild(nm);
+  var prev=h("button","nav","◀ 이전 주");prev.type="button";prev.onclick=function(){weekOff--;renderBooking()};
+  var next=h("button","nav","다음 주 ▶");next.type="button";next.onclick=function(){weekOff++;renderBooking()};
+  var fri=new Date(mon);fri.setDate(fri.getDate()+4);
+  bar.appendChild(prev);
+  bar.appendChild(h("span","muted",(mon.getMonth()+1)+"/"+mon.getDate()+" ~ "+(fri.getMonth()+1)+"/"+fri.getDate()));
+  bar.appendChild(next);
+  box.appendChild(bar);
+  if(st==="bad"){box.appendChild(h("div","banner bad","이 기기는 사용불가 상태라 예약할 수 없어요."))}
+  else if(st==="warn"){box.appendChild(h("div","muted","수리필요 상태예요. 예약은 가능하지만 사용 전 확인하세요."))}
+  var tb=h("table","gridtbl"), hr=h("tr");
+  hr.appendChild(h("th",null,""));
+  for(var i=0;i<5;i++){
+    var d=new Date(mon);d.setDate(d.getDate()+i);
+    var th=h("th",dkey(d)===dkey(today)?"today":null,DAYS[i]+" "+(d.getMonth()+1)+"/"+d.getDate());
+    hr.appendChild(th);
+  }
+  tb.appendChild(hr);
+  HALF.forEach(function(hf){
+    var tr=h("tr");tr.appendChild(h("td",null,hf[1]));
+    for(var i=0;i<5;i++){
+      var d=new Date(mon);d.setDate(d.getDate()+i);
+      var key=sel+"_"+dkey(d)+"_"+hf[0];
+      var td=h("td",dkey(d)===dkey(today)?"today":null);
+      var o=owner(key);
+      if(o){
+        var mine=o.owner===me;
+        var tk=h("div","taken"+(mine?" mine":""));
+        tk.appendChild(h("b",null,o.name));
+        if(mine){var cb=h("button","cancel","취소");cb.type="button";cb.onclick=(function(k){return function(){cancelSlot(k)}})(key);tk.appendChild(cb)}
+        td.appendChild(tk);
+      }else{
+        var sb=h("button","slot",st==="bad"?"사용불가":"예약");sb.type="button";
+        var past=d<today;
+        if(st==="bad"||past||!ready){sb.disabled=true;if(past&&st!=="bad")sb.textContent="-"}
+        sb.onclick=(function(k){return function(){book(k)}})(key);
+        td.appendChild(sb);
+      }
+      tr.appendChild(td);
+    }
+    tb.appendChild(tr);
+  });
+  var sc=h("div","scroll");sc.appendChild(tb);box.appendChild(sc);
+  box.appendChild(h("div","muted","빈 칸을 누르면 예약돼요. 예약된 칸은 다른 사람이 변경할 수 없고, 예약한 본인만 취소할 수 있어요."));
+}
+
+function renderAll(){renderSummary();renderDevs();renderBooking()}
+
+function fail(msg){var ld=document.getElementById("loading");ld.style.display="block";ld.textContent=msg}
+
+async function setStatus(id,state){
+  try{await setDoc(doc(fdb,"status",id),{state:state})}catch(e){toast("상태 변경 실패")}
+}
+
+async function book(key){
+  var name=getName();
+  if(!name){toast("이름을 먼저 입력하세요");var el=document.getElementById("nm");if(el)el.focus();return}
+  if(busy)return;
+  var devId=key.split("_")[0];
+  if(stOf(devId)==="bad"){toast("사용불가 기기는 예약할 수 없어요");return}
+  busy=true;
+  try{
+    var ref=doc(fdb,"slots",key);
+    await runTransaction(fdb,async function(tx){
+      var s=await tx.get(ref);
+      if(s.exists()&&s.data().name)throw new Error("taken");
+      tx.set(ref,{name:name,owner:me});
+    });
+    saveName(name);
+  }catch(e){
+    toast(e&&e.message==="taken"?"방금 다른 분이 예약한 칸이에요":"예약에 실패했어요. 다시 시도해 주세요");
+  }finally{busy=false}
+}
+
+async function cancelSlot(key){
+  var o=owner(key);
+  if(!o||o.owner!==me)return;
+  try{await deleteDoc(doc(fdb,"slots",key))}catch(e){toast("취소에 실패했어요")}
+}
+
+renderAll();
+
+try{me=localStorage.getItem("bk-id")||"";if(!me){me="g"+Math.random().toString(36).slice(2,12);localStorage.setItem("bk-id",me)}}
+catch(e){me="g"+Math.random().toString(36).slice(2,12)}
+
+if(firebaseConfig.apiKey.indexOf("여기")===0){
+  fail("firebaseConfig 값을 먼저 붙여넣어 주세요. (index.html 상단)");
+}else{
+  var fdb=getFirestore(initializeApp(firebaseConfig));
+  var timer=setTimeout(function(){fail("데이터를 불러오는 중이에요. 오래 걸리면 네트워크를 확인하세요.")},10000);
+  onSnapshot(collection(fdb,"slots"),function(s){
+    var m={};s.forEach(function(d){m[d.id]=d.data()});slots=m;
+    ready=true;clearTimeout(timer);document.getElementById("loading").style.display="none";renderAll();
+  },function(){clearTimeout(timer);fail("데이터를 불러오지 못했어요. Firestore 규칙을 확인하세요.")});
+  onSnapshot(collection(fdb,"status"),function(s){
+    var m={};s.forEach(function(d){m[d.id]=d.data()});stat=m;renderAll();
+  },function(){});
+}
+</script>
+</body>
+</html>
